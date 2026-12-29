@@ -4,8 +4,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.neoforged.neoforge.transfer.CombinedResourceHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Unique;
@@ -15,14 +18,48 @@ public interface ILargeBarrel extends Container, ResourceHandler<ItemResource> {
 
     BlockPos rg$getBlockPos();
 
+    @Unique
+    private @NotNull ResourceHandler<ItemResource> rg$delegateHandler() {
+        LevelAccessor level = this.rg$getLevel();
+        BlockPos pos = this.rg$getBlockPos();
+        if (level != null && LargeBarrelUtil.isLargeBarrel(level, pos)) {
+            BarrelBlockEntity first = LargeBarrelUtil.getFirstBarrel(level, pos);
+            BarrelBlockEntity second = LargeBarrelUtil.getSecondBarrel(level, pos);
+            if (first != null && second != null) {
+                return new CombinedResourceHandler<>(
+                    VanillaContainerWrapper.of(first),
+                    VanillaContainerWrapper.of(second)
+                );
+            }
+        }
+        return VanillaContainerWrapper.of(this);
+    }
+
+    @Unique
+    private void rg$markSlotContainerChanged(int index) {
+        LevelAccessor level = this.rg$getLevel();
+        BlockPos pos = this.rg$getBlockPos();
+        if (level == null || !LargeBarrelUtil.isLargeBarrel(level, pos)) {
+            this.setChanged();
+            return;
+        }
+        if (index < this.getContainerSize()) {
+            BarrelBlockEntity first = LargeBarrelUtil.getFirstBarrel(level, pos);
+            if (first != null) first.setChanged();
+        } else {
+            BarrelBlockEntity second = LargeBarrelUtil.getSecondBarrel(level, pos);
+            if (second != null) second.setChanged();
+        }
+    }
+
     default int getSlots() {
         int size = this.getContainerSize();
-        if (LargeBarrelUtil.isLargeBarrel(this.rg$getLevel(), this.rg$getBlockPos())) return size * 2;
+        if (this.rg$getLevel() != null && LargeBarrelUtil.isLargeBarrel(this.rg$getLevel(), this.rg$getBlockPos())) return size * 2;
         return size;
     }
 
     default @NotNull ItemStack getStackInSlot(int index) {
-        if (!LargeBarrelUtil.isLargeBarrel(this.rg$getLevel(), this.rg$getBlockPos()) || this.rg$getLevel() == null) {
+        if (this.rg$getLevel() == null || !LargeBarrelUtil.isLargeBarrel(this.rg$getLevel(), this.rg$getBlockPos())) {
             return this.getItem(index);
         }
         if (index < this.getContainerSize()) {
@@ -33,14 +70,19 @@ public interface ILargeBarrel extends Container, ResourceHandler<ItemResource> {
 
     @Unique
     default void rg$setItem(int index, @NotNull ItemStack itemStack) {
-        if (!LargeBarrelUtil.isLargeBarrel(this.rg$getLevel(), this.rg$getBlockPos()) || this.rg$getLevel() == null) {
+        if (this.rg$getLevel() == null || !LargeBarrelUtil.isLargeBarrel(this.rg$getLevel(), this.rg$getBlockPos())) {
             this.setItem(index, itemStack);
+            this.setChanged();
             return;
         }
         if (index < this.getContainerSize()) {
-            LargeBarrelUtil.getFirstBarrel(this.rg$getLevel(), this.rg$getBlockPos()).setItem(index, itemStack);
+            BarrelBlockEntity first = LargeBarrelUtil.getFirstBarrel(this.rg$getLevel(), this.rg$getBlockPos());
+            first.setItem(index, itemStack);
+            first.setChanged();
         } else {
-            LargeBarrelUtil.getSecondBarrel(this.rg$getLevel(), this.rg$getBlockPos()).setItem(index - this.getContainerSize(), itemStack);
+            BarrelBlockEntity second = LargeBarrelUtil.getSecondBarrel(this.rg$getLevel(), this.rg$getBlockPos());
+            second.setItem(index - this.getContainerSize(), itemStack);
+            second.setChanged();
         }
     }
 
@@ -53,13 +95,14 @@ public interface ILargeBarrel extends Container, ResourceHandler<ItemResource> {
         int insertedCount = Math.min(slotLimit, itemStack.getCount() + count);
         int inserted = insertedCount - count;
         copy.setCount(itemStack.getCount() - inserted);
-        if (!simulate) {
+        if (!simulate && inserted > 0) {
             if (stackInSlot.isEmpty()) {
                 stackInSlot = itemStack.copy();
                 stackInSlot.setCount(insertedCount);
                 this.rg$setItem(index, stackInSlot);
             } else {
                 stackInSlot.setCount(insertedCount);
+                this.rg$markSlotContainerChanged(index);
             }
         }
         return copy;
@@ -70,8 +113,14 @@ public interface ILargeBarrel extends Container, ResourceHandler<ItemResource> {
         ItemStack copy = stackInSlot.copy();
         int extractedCount = Math.min(stackInSlot.getCount(), count);
         copy.setCount(extractedCount);
-        if (!simulate) {
-            stackInSlot.setCount(stackInSlot.getCount() - extractedCount);
+        if (!simulate && extractedCount > 0) {
+            int remaining = stackInSlot.getCount() - extractedCount;
+            if (remaining <= 0) {
+                this.rg$setItem(index, ItemStack.EMPTY);
+            } else {
+                stackInSlot.setCount(remaining);
+                this.rg$markSlotContainerChanged(index);
+            }
         }
         return copy;
     }
@@ -90,41 +139,36 @@ public interface ILargeBarrel extends Container, ResourceHandler<ItemResource> {
 
     @Override
     default int size() {
-        return this.getSlots();
+        return this.rg$delegateHandler().size();
     }
 
     @Override
     default @NotNull ItemResource getResource(int index) {
-        ItemStack stack = this.getStackInSlot(index);
-        return stack.isEmpty() ? ItemResource.EMPTY : ItemResource.of(stack);
+        return this.rg$delegateHandler().getResource(index);
     }
 
     @Override
     default long getAmountAsLong(int index) {
-        return this.getStackInSlot(index).getCount();
+        return this.rg$delegateHandler().getAmountAsLong(index);
     }
 
     @Override
     default long getCapacityAsLong(int index, @NotNull ItemResource resource) {
-        return this.getSlotLimit(index);
+        return this.rg$delegateHandler().getCapacityAsLong(index, resource);
     }
 
     @Override
     default boolean isValid(int index, @NotNull ItemResource resource) {
-        return this.isItemValid(index, resource.toStack(1));
+        return this.rg$delegateHandler().isValid(index, resource);
     }
 
     @Override
     default int insert(int index, @NotNull ItemResource resource, int amount, @NotNull TransactionContext transaction) {
-        if (amount <= 0 || !this.isValid(index, resource)) return 0;
-        ItemStack remainder = this.insertItem(index, resource.toStack(amount), false);
-        return amount - remainder.getCount();
+        return this.rg$delegateHandler().insert(index, resource, amount, transaction);
     }
 
     @Override
     default int extract(int index, @NotNull ItemResource resource, int amount, @NotNull TransactionContext transaction) {
-        ItemStack stack = this.getStackInSlot(index);
-        if (amount <= 0 || !resource.matches(stack)) return 0;
-        return this.extractItem(index, amount, false).getCount();
+        return this.rg$delegateHandler().extract(index, resource, amount, transaction);
     }
 }

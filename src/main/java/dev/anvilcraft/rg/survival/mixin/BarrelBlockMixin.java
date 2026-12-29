@@ -38,15 +38,14 @@ abstract class BarrelBlockMixin {
         MenuProvider menu,
         @NotNull Operation<OptionalInt> original
     ) {
-        OptionalInt result = original.call(instance, menu);
-        if (!SurvivalPlusPlusServerRules.largeBarrel) return result;
-        if (!(menu instanceof BarrelBlockEntity entity)) return result;
+        if (!SurvivalPlusPlusServerRules.largeBarrel) return original.call(instance, menu);
+        if (!(menu instanceof BarrelBlockEntity entity)) return original.call(instance, menu);
         Level level = entity.getLevel();
         BlockPos blockPos = entity.getBlockPos();
-        if (level == null) return result;
+        if (level == null) return original.call(instance, menu);
         MenuProvider provider = LargeBarrelUtil.combine(entity, level, blockPos)
             .apply(LargeBarrelUtil.MENU_PROVIDER_COMBINER)
-            .orElse(null);
+            .orElse(menu);
         return original.call(instance, provider);
     }
 

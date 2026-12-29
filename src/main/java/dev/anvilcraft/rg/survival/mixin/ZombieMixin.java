@@ -3,7 +3,8 @@ package dev.anvilcraft.rg.survival.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.anvilcraft.rg.survival.SurvivalPlusPlusServerRules;
-import net.minecraft.util.RandomSource;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,10 +15,13 @@ abstract class ZombieMixin {
         method = "killedEntity",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/util/RandomSource;nextBoolean()Z"
+            target = "Lnet/minecraft/server/level/ServerLevel;getDifficulty()Lnet/minecraft/world/Difficulty;"
         )
     )
-    private static boolean nextBoolean(RandomSource instance, Operation<Boolean> original) {
-        return SurvivalPlusPlusServerRules.villagersAlwaysConvert || original.call(instance);
+    private Difficulty survivalPlusPlus$villagersAlwaysConvert(ServerLevel instance, Operation<Difficulty> original) {
+        if (SurvivalPlusPlusServerRules.villagersAlwaysConvert) {
+            return Difficulty.HARD;
+        }
+        return original.call(instance);
     }
 }

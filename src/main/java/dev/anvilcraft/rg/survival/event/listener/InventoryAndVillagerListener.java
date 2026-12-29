@@ -20,7 +20,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
@@ -29,6 +33,7 @@ import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -61,7 +66,7 @@ public class InventoryAndVillagerListener {
         // flippinCactus
         if (SurvivalPlusPlusServerRules.flippinCactus && event.getItemStack().is(Items.CACTUS)) {
             BlockState rotated = flipOrRotate(state);
-            if (rotated != null && !rotated.equals(state)) {
+            if (rotated != null && !rotated.equals(state) && rotated.canSurvive(level, pos)) {
                 if (!level.isClientSide()) {
                     level.setBlock(pos, rotated, 3);
                 }
@@ -85,7 +90,32 @@ public class InventoryAndVillagerListener {
         }
     }
 
+    private static boolean isUnsafeToRotate(BlockState state) {
+        if (state.getBlock() instanceof BedBlock
+            || state.getBlock() instanceof DoorBlock
+            || state.getBlock() instanceof DoublePlantBlock
+            || state.getBlock() instanceof PistonHeadBlock
+            || state.getBlock() instanceof MovingPistonBlock) {
+            return true;
+        }
+        if (state.hasProperty(BlockStateProperties.BED_PART)
+            || state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            return true;
+        }
+        if (state.getBlock() instanceof ChestBlock
+            && state.hasProperty(BlockStateProperties.CHEST_TYPE)
+            && state.getValue(BlockStateProperties.CHEST_TYPE) != ChestType.SINGLE) {
+            return true;
+        }
+        return state.getBlock() instanceof PistonBaseBlock
+            && state.hasProperty(BlockStateProperties.EXTENDED)
+            && state.getValue(BlockStateProperties.EXTENDED);
+    }
+
     private static BlockState flipOrRotate(BlockState state) {
+        if (isUnsafeToRotate(state)) {
+            return null;
+        }
         if (state.hasProperty(BlockStateProperties.FACING)) {
             Direction cur = state.getValue(BlockStateProperties.FACING);
             return state.setValue(BlockStateProperties.FACING, cur.getOpposite());
@@ -200,7 +230,8 @@ public class InventoryAndVillagerListener {
         }
         Player player = event.getEntity();
         ExperienceOrb orb = event.getOrb();
-        int xp = orb.getValue();
+        int initialXp = orb.getValue();
+        int xp = initialXp;
         if (xp <= 0) {
             return;
         }
@@ -218,6 +249,9 @@ public class InventoryAndVillagerListener {
                     xp -= (repair + 1) / 2;
                 }
             }
+        }
+        if (xp != initialXp) {
+            orb.setValue(Math.max(0, xp));
         }
     }
 

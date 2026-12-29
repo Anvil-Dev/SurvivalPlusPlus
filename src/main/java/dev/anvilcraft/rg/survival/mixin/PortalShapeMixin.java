@@ -26,7 +26,8 @@ public abstract class PortalShapeMixin {
             "calculateWidth",
             "getDistanceUntilEdgeAboveFrame",
             "calculateHeight",
-            "getDistanceUntilTop"
+            "getDistanceUntilTop",
+            "isValid"
         },
         constant = @Constant(intValue = 21)
     )

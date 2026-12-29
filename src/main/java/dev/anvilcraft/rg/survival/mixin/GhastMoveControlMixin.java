@@ -8,6 +8,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.animal.happyghast.HappyGhast;
 import net.minecraft.world.entity.monster.Ghast;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,7 +20,7 @@ abstract class GhastMoveControlMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Mob;getAttributeValue(Lnet/minecraft/core/Holder;)D")
     )
     private double getSpeed(Mob instance, Holder<Attribute> holder, Operation<Double> original) {
-        if (!SurvivalPlusPlusServerRules.happyGhastAccelerateInCloud) {
+        if (!SurvivalPlusPlusServerRules.happyGhastAccelerateInCloud || !(instance instanceof HappyGhast)) {
             return original.call(instance, holder);
         }
         MobEffectInstance effect = instance.getEffect(MobEffects.SPEED);

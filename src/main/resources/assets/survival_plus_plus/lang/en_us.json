@@ -40,8 +40,8 @@
   "survival_plus_plus.rolling_gate.rule.villagers_always_convert": "Villagers Always Convert",
   "survival_plus_plus.rolling_gate.rule.villagers_always_convert.desc": "Villagers ignore difficulty and transform into zombie villagers",
 
-  "survival_plus_plus.rolling_gate.rule.happy_ghast_accelerate_in_cloud": "happyGhastAccelerateInCloud",
-  "survival_plus_plus.rolling_gate.rule.happy_ghast_accelerate_in_cloud.desc": "HappyGhast accelerate in cloud",
+  "survival_plus_plus.rolling_gate.rule.happy_ghast_accelerate_in_cloud": "Happy Ghast Accelerate In Cloud",
+  "survival_plus_plus.rolling_gate.rule.happy_ghast_accelerate_in_cloud.desc": "Happy Ghast accelerates in clouds",
 
   "survival_plus_plus.rolling_gate.rule.creative_fly_speed": "Creative Fly Speed",
   "survival_plus_plus.rolling_gate.rule.creative_fly_speed.desc": "Multiplier for creative mode flight speed.",

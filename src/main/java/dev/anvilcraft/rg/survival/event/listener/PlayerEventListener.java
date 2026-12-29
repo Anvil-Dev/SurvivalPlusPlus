@@ -38,7 +38,7 @@ import org.jetbrains.annotations.NotNull;
 @EventBusSubscriber(modid = SurvivalPlusPlus.MOD_ID)
 public class PlayerEventListener {
     @SubscribeEvent
-    private static void onPlayerDeath(PlayerDeathEvent event) {
+    public static void onPlayerDeath(PlayerDeathEvent event) {
         if (!SurvivalPlusPlusServerRules.broadcastDeathPosition) return;
         Player entity = event.getEntity();
         if (!(entity instanceof ServerPlayer player)) return;
